@@ -1,0 +1,80 @@
+*mdd.txt*   Split Markdown preview in Neovim powered by mdd (mddog)
+
+==============================================================================
+CONTENTS                                                        *mdd-contents*
+
+    1. Introduction .......................................... |mdd-intro|
+    2. Commands .............................................. |mdd-commands|
+    3. Configuration ......................................... |mdd-config|
+    4. Preview Keymaps ....................................... |mdd-keymaps|
+
+==============================================================================
+1. INTRODUCTION                                                    *mdd-intro*
+
+mdd.nvim opens a new tab with your Markdown source buffer on the left and a
+live mdd (https://github.com/qu8n/mddog) rendered preview on the right using a
+PTY Kitty Graphics Protocol bridge.
+
+Supports Kitty, WezTerm, tmux (with `allow-passthrough on`), and Zellij.
+
+==============================================================================
+2. COMMANDS                                                     *mdd-commands*
+
+:MddPreview [file]                                               *:MddPreview*
+    Open a new tab with [file] (or the current buffer's file) on the left and
+    the mdd preview window on the right.
+
+:MddClose                                                          *:MddClose*
+    Close the mdd preview window in the current tab and clean up graphics.
+    Other windows in the tab are left untouched.
+
+:MddToggle [file]                                                 *:MddToggle*
+    Toggle the mdd preview for the current tab.
+
+:MddSyncToggle                                                *:MddSyncToggle*
+    Toggle proportional scroll synchronization between the left source window
+    and the right mdd preview.
+
+:MddRedraw                                                        *:MddRedraw*
+    Force re-placement of the current tab's rendered mdd image.
+
+==============================================================================
+3. CONFIGURATION                                                  *mdd-config*
+
+Call `require("mdd").setup({ ... })` with any of the following options:
+
+    mdd_bin            (string, default "mdd")
+    python_bin         (string, default "python3")
+    split_ratio        (number, default 0.5)
+    sync_scroll        (boolean, default true)
+    sync_debounce_ms   (number, default 40)
+    resize_debounce_ms (number, default 120)
+    theme                  ("nvim"|"auto"|"dark"|"light", default "nvim")
+    cell_width         (number, default 0 for auto)
+    cell_height        (number, default 0 for auto)
+    tmux_passthrough       ("auto"|boolean, default "auto")
+    winbar                 (boolean, default true)
+    toggle_render_markdown (boolean, default true)
+    keymaps                (table, see |mdd-keymaps|)
+
+==============================================================================
+4. PREVIEW KEYMAPS                                               *mdd-keymaps*
+
+Buffer-local normal-mode mappings active inside the right preview window:
+
+    j / <Down> / <C-e>              Scroll down
+    k / <Up> / <C-y>                Scroll up
+    d / <C-d>                       Half page down
+    u / <C-u>                       Half page up
+    <Space> / <PageDown> / <C-f>    Page down
+    <PageUp> / <C-b>                Page up
+    gg / <Home>                     Jump to top
+    G / <End>                       Jump to bottom
+    h / <Left>, l / <Right>         Horizontal scroll for wide blocks/tables
+    s                               Toggle scroll sync
+    r                               Redraw preview
+    q                               Close current preview tab (works in both
+                                    source and preview windows of the preview
+                                    tab without affecting other tabs)
+
+vim:tw=78:ts=8:ft=help:norl:
