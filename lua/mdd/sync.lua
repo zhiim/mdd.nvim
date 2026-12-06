@@ -19,12 +19,13 @@ function M.compute_window_ratio(win, buf)
     return 0
   end
 
-  local top = vim.fn.line("w0", win)
+  local top = vim.fn.line('w0', win)
   local win_height = math.max(1, vim.api.nvim_win_get_height(win))
   local cursor = vim.api.nvim_win_get_cursor(win)
   local cursor_line = cursor and cursor[1] or top
 
-  local cur_ratio = math.min(1, math.max(0, (cursor_line - 1) / math.max(1, total - 1)))
+  local cur_ratio =
+    math.min(1, math.max(0, (cursor_line - 1) / math.max(1, total - 1)))
   if total <= win_height then
     return cur_ratio
   end
@@ -44,7 +45,12 @@ end
 ---@param session table
 ---@param debounce_ms number
 function M.schedule_sync(session, debounce_ms)
-  if not session or not session.sync_scroll or not session.bridge or not session.bridge.alive then
+  if
+    not session
+    or not session.sync_scroll
+    or not session.bridge
+    or not session.bridge.alive
+  then
     return
   end
   if not session.src_win or not vim.api.nvim_win_is_valid(session.src_win) then
@@ -72,7 +78,11 @@ function M.schedule_sync(session, debounce_ms)
         timer:close()
         session.sync_timer = nil
       end
-      if not session.sync_scroll or not session.bridge or not session.bridge.alive then
+      if
+        not session.sync_scroll
+        or not session.bridge
+        or not session.bridge.alive
+      then
         return
       end
       if not vim.api.nvim_win_is_valid(session.src_win) then
@@ -80,7 +90,10 @@ function M.schedule_sync(session, debounce_ms)
       end
       local src_buf = vim.api.nvim_win_get_buf(session.src_win)
       local ratio = M.compute_window_ratio(session.src_win, src_buf)
-      if session.last_sync_ratio and math.abs(ratio - session.last_sync_ratio) < 0.002 then
+      if
+        session.last_sync_ratio
+        and math.abs(ratio - session.last_sync_ratio) < 0.002
+      then
         return
       end
       session.last_sync_ratio = ratio

@@ -25,7 +25,7 @@ import struct
 import sys
 import termios
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 ESC = b"\x1b"
 APC_START = b"\x1b_G"
@@ -36,7 +36,7 @@ OSC_RE = re.compile(r"^\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 PERCENT_RE = re.compile(r"(\d{1,3})%")
 
 
-def detect_cell_size() -> Tuple[int, int]:
+def detect_cell_size() -> tuple[int, int]:
     """Query controlling terminal cell pixel size via TIOCGWINSZ."""
     ppid = os.getppid()
     candidates = [
@@ -66,8 +66,8 @@ def detect_cell_size() -> Tuple[int, int]:
     return 10, 20
 
 
-def parse_kv(header: str) -> Dict[str, str]:
-    params: Dict[str, str] = {}
+def parse_kv(header: str) -> dict[str, str]:
+    params: dict[str, str] = {}
     if not header:
         return params
     for part in header.split(","):
@@ -84,7 +84,7 @@ def ensure_quiet_2(header: str) -> str:
     return ",".join(parts)
 
 
-def parse_png_dimensions(b64_prefix: str) -> Tuple[int, int]:
+def parse_png_dimensions(b64_prefix: str) -> tuple[int, int]:
     """Extract (width, height) from the first chunk of a base64-encoded PNG."""
     try:
         # Need at least 24 raw bytes -> 32 base64 chars
@@ -99,7 +99,7 @@ def parse_png_dimensions(b64_prefix: str) -> Tuple[int, int]:
     return 0, 0
 
 
-def emit(event: Dict[str, Any]) -> None:
+def emit(event: dict[str, Any]) -> None:
     try:
         sys.stdout.write(json.dumps(event, separators=(",", ":")) + "\n")
         sys.stdout.flush()
@@ -117,7 +117,7 @@ class MddBridge:
         cell_w: int,
         cell_h: int,
         bg_osc: str,
-        config_dir: Optional[str] = None,
+        config_dir: str | None = None,
     ) -> None:
         self.filepath = filepath
         self.mdd_bin = mdd_bin
@@ -137,7 +137,7 @@ class MddBridge:
         self.buf: bytearray = bytearray()
         self.cur_row: int = 1
         self.cur_col: int = 1
-        self.status_line_chars: List[str] = []
+        self.status_line_chars: list[str] = []
         self.last_status_text: str = ""
 
         # Active Kitty transmit accumulation
@@ -145,10 +145,10 @@ class MddBridge:
         self.tx_img_id: int = 0
         self.tx_img_w: int = 0
         self.tx_img_h: int = 0
-        self.tx_chunks: List[str] = []
+        self.tx_chunks: list[str] = []
 
         # Tracked document geometry for proportional scroll sync (supports multi-tile docs)
-        self.img_dims: Dict[int, Tuple[int, int]] = {}
+        self.img_dims: dict[int, tuple[int, int]] = {}
         self.current_img_id: int = 0
         self.current_y: int = 0
         self.current_global_y: int = 0
@@ -213,12 +213,23 @@ class MddBridge:
         except OSError:
             pass
 
-    def resize(self, cols: int, rows: int, cell_w: Optional[int] = None, cell_h: Optional[int] = None) -> None:
+    def resize(
+        self,
+        cols: int,
+        rows: int,
+        cell_w: int | None = None,
+        cell_h: int | None = None,
+    ) -> None:
         new_cols = max(10, cols)
         new_rows = max(4, rows)
         new_cw = cell_w if (cell_w and cell_w > 0) else self.cell_w
         new_ch = cell_h if (cell_h and cell_h > 0) else self.cell_h
-        if new_cols == self.cols and new_rows == self.content_rows and new_cw == self.cell_w and new_ch == self.cell_h:
+        if (
+            new_cols == self.cols
+            and new_rows == self.content_rows
+            and new_cw == self.cell_w
+            and new_ch == self.cell_h
+        ):
             return
         self.cols = new_cols
         self.content_rows = new_rows
@@ -271,7 +282,7 @@ class MddBridge:
         # Use full-page (Space / Ctrl-b), half-screen (d / u), then fine (j / k) steps
         page_lines = max(1, self.content_rows)
         half_screen_lines = max(1, (self.content_rows + 1) // 2)
-        cmds: List[bytes] = []
+        cmds: list[bytes] = []
         remaining = abs(delta_lines)
         down = delta_lines > 0
 
@@ -335,7 +346,10 @@ class MddBridge:
                 self.tx_chunks = []
                 self.tx_img_w, self.tx_img_h = parse_png_dimensions(payload)
                 if self.tx_img_id > 0 and self.tx_img_h > 0:
-                    self.img_dims[self.tx_img_id] = (self.tx_img_w, self.tx_img_h)
+                    self.img_dims[self.tx_img_id] = (
+                        self.tx_img_w,
+                        self.tx_img_h,
+                    )
                 safe_header = ensure_quiet_2(header)
                 self.tx_chunks.append(f"\x1b_G{safe_header};{payload}\x1b\\")
             else:
@@ -442,7 +456,9 @@ class MddBridge:
                         i = end_st + 2
 
                     if osc_body == "11;?":
-                        self.write_pty(f"\x1b]11;{self.bg_osc}\x1b\\".encode("ascii"))
+                        self.write_pty(
+                            f"\x1b]11;{self.bg_osc}\x1b\\".encode("ascii")
+                        )
                     elif osc_body == "10;?":
                         self.write_pty(b"\x1b]10;rgb:cdcd/d6d6/f4f4\x1b\\")
                     continue
@@ -465,15 +481,22 @@ class MddBridge:
                             prev_row = self.cur_row
                             self.cur_row = int(m.group(1)) if m.group(1) else 1
                             self.cur_col = int(m.group(2)) if m.group(2) else 1
-                            if prev_row == self.pty_rows and self.cur_row != self.pty_rows:
-                                self._flush_status()
-                            elif self.cur_row == self.pty_rows and self.cur_col == 1:
+                            if (
+                                prev_row == self.pty_rows
+                                and self.cur_row != self.pty_rows
+                                or self.cur_row == self.pty_rows
+                                and self.cur_col == 1
+                            ):
                                 self._flush_status()
                         continue
 
                     # Terminal queries
                     if seq == "\x1b[16t":
-                        self.write_pty(f"\x1b[6;{self.cell_h};{self.cell_w}t".encode("ascii"))
+                        self.write_pty(
+                            f"\x1b[6;{self.cell_h};{self.cell_w}t".encode(
+                                "ascii"
+                            )
+                        )
                     elif seq == "\x1b[14t":
                         yp = self.pty_rows * self.cell_h
                         xp = self.cols * self.cell_w
@@ -517,7 +540,9 @@ class MddBridge:
                     if i + clen > n:
                         break  # Incomplete UTF-8 char
                     try:
-                        self.status_line_chars.append(data[i : i + clen].decode("utf-8"))
+                        self.status_line_chars.append(
+                            data[i : i + clen].decode("utf-8")
+                        )
                     except UnicodeDecodeError:
                         pass
                     i += clen
@@ -637,7 +662,9 @@ class MddBridge:
                 stdin_buf += in_chunk
                 while b"\n" in stdin_buf:
                     raw_line, stdin_buf = stdin_buf.split(b"\n", 1)
-                    if not self.handle_command(raw_line.decode("utf-8", errors="replace")):
+                    if not self.handle_command(
+                        raw_line.decode("utf-8", errors="replace")
+                    ):
                         break
 
             # Check if child mdd exited
@@ -661,12 +688,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="mdd.nvim PTY bridge")
     parser.add_argument("--file", required=True, help="Markdown file path")
     parser.add_argument("--mdd-bin", default="mdd", help="Path to mdd binary")
-    parser.add_argument("--cols", type=int, default=80, help="Preview width in columns")
-    parser.add_argument("--rows", type=int, default=24, help="Preview height in rows")
-    parser.add_argument("--cell-w", type=int, default=0, help="Cell pixel width (0=auto)")
-    parser.add_argument("--cell-h", type=int, default=0, help="Cell pixel height (0=auto)")
-    parser.add_argument("--bg", default="rgb:1e1e/1e1e/2e2e", help="OSC 11 background rgb")
-    parser.add_argument("--config-dir", default=None, help="Temporary XDG_CONFIG_HOME for custom mddog theme")
+    parser.add_argument(
+        "--cols", type=int, default=80, help="Preview width in columns"
+    )
+    parser.add_argument(
+        "--rows", type=int, default=24, help="Preview height in rows"
+    )
+    parser.add_argument(
+        "--cell-w", type=int, default=0, help="Cell pixel width (0=auto)"
+    )
+    parser.add_argument(
+        "--cell-h", type=int, default=0, help="Cell pixel height (0=auto)"
+    )
+    parser.add_argument(
+        "--bg", default="rgb:1e1e/1e1e/2e2e", help="OSC 11 background rgb"
+    )
+    parser.add_argument(
+        "--config-dir",
+        default=None,
+        help="Temporary XDG_CONFIG_HOME for custom mddog theme",
+    )
     args = parser.parse_args()
 
     auto_cw, auto_ch = detect_cell_size()

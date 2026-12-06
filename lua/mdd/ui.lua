@@ -1,4 +1,4 @@
-local config = require("mdd.config")
+local config = require 'mdd.config'
 
 local M = {}
 
@@ -13,7 +13,7 @@ function M.get_window_geometry(win)
   local pos = vim.api.nvim_win_get_position(win)
   local width = vim.api.nvim_win_get_width(win)
   local height = vim.api.nvim_win_get_height(win)
-  local has_winbar = (vim.wo[win].winbar or "") ~= ""
+  local has_winbar = (vim.wo[win].winbar or '') ~= ''
   local row_1based = pos[1] + 1 + (has_winbar and 1 or 0)
   local col_1based = pos[2] + 1
   return {
@@ -31,14 +31,24 @@ function M.update_winbar(session)
   if not cfg.winbar then
     return
   end
-  if not session.preview_win or not vim.api.nvim_win_is_valid(session.preview_win) then
+  if
+    not session.preview_win
+    or not vim.api.nvim_win_is_valid(session.preview_win)
+  then
     return
   end
 
-  local name = vim.fn.fnamemodify(session.file, ":t")
-  local sync_label = session.sync_scroll and "sync:ON" or "sync:OFF"
-  local pct = session.status_percent ~= nil and string.format("%d%%%%", session.status_percent) or "..."
-  local bar = string.format(" %%#Title#mdd%%#Normal# %s  %%=%s  [%s] ", name:gsub("%%", "%%%%"), pct, sync_label)
+  local name = vim.fn.fnamemodify(session.file, ':t')
+  local sync_label = session.sync_scroll and 'sync:ON' or 'sync:OFF'
+  local pct = session.status_percent ~= nil
+      and string.format('%d%%%%', session.status_percent)
+    or '...'
+  local bar = string.format(
+    ' %%#Title#mdd%%#Normal# %s  %%=%s  [%s] ',
+    name:gsub('%%', '%%%%'),
+    pct,
+    sync_label
+  )
   vim.wo[session.preview_win].winbar = bar
 end
 
@@ -50,28 +60,33 @@ function M.create_preview_tab(src_buf, filepath)
   local cfg = config.get()
 
   -- Open a new tab showing the source buffer on the left
-  vim.cmd("tabnew")
+  vim.cmd 'tabnew'
   local tab = vim.api.nvim_get_current_tabpage()
   local src_win = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_buf(src_win, src_buf)
 
   -- Create right-hand vertical split for mdd preview
-  vim.cmd("botright vsplit")
+  vim.cmd 'botright vsplit'
   local preview_win = vim.api.nvim_get_current_win()
 
   local total_width = vim.o.columns
-  local target_width = math.max(20, math.floor(total_width * (cfg.split_ratio or 0.5)))
+  local target_width =
+    math.max(20, math.floor(total_width * (cfg.split_ratio or 0.5)))
   pcall(vim.api.nvim_win_set_width, preview_win, target_width)
 
   -- Create scratch preview buffer
   local preview_buf = vim.api.nvim_create_buf(false, true)
-  local short_name = vim.fn.fnamemodify(filepath, ":t")
-  pcall(vim.api.nvim_buf_set_name, preview_buf, string.format("mdd://%s [%d]", short_name, tab))
+  local short_name = vim.fn.fnamemodify(filepath, ':t')
+  pcall(
+    vim.api.nvim_buf_set_name,
+    preview_buf,
+    string.format('mdd://%s [%d]', short_name, tab)
+  )
 
-  vim.bo[preview_buf].buftype = "nofile"
-  vim.bo[preview_buf].bufhidden = "wipe"
+  vim.bo[preview_buf].buftype = 'nofile'
+  vim.bo[preview_buf].bufhidden = 'wipe'
   vim.bo[preview_buf].swapfile = false
-  vim.bo[preview_buf].filetype = "mdd_preview"
+  vim.bo[preview_buf].filetype = 'mdd_preview'
   vim.bo[preview_buf].modifiable = false
 
   vim.api.nvim_win_set_buf(preview_win, preview_buf)
@@ -80,16 +95,16 @@ function M.create_preview_tab(src_buf, filepath)
   local wo = vim.wo[preview_win]
   wo.number = false
   wo.relativenumber = false
-  wo.signcolumn = "no"
-  wo.foldcolumn = "0"
+  wo.signcolumn = 'no'
+  wo.foldcolumn = '0'
   wo.cursorline = false
   wo.cursorcolumn = false
   wo.wrap = false
   wo.list = false
   wo.spell = false
-  wo.colorcolumn = ""
+  wo.colorcolumn = ''
   pcall(function()
-    wo.statuscolumn = ""
+    wo.statuscolumn = ''
   end)
 
   -- Focus back on the left Markdown source window so user can keep editing immediately
@@ -113,29 +128,64 @@ function M.bind_preview_keymaps(buf, actions)
     if not spec or spec == false then
       return
     end
-    local keys = type(spec) == "table" and spec or { spec }
+    local keys = type(spec) == 'table' and spec or { spec }
     for _, lhs in ipairs(keys) do
-      vim.keymap.set("n", lhs, fn, { buffer = buf, silent = true, nowait = true, desc = desc })
+      vim.keymap.set(
+        'n',
+        lhs,
+        fn,
+        { buffer = buf, silent = true, nowait = true, desc = desc }
+      )
     end
   end
 
-  map_keys(keymaps.scroll_down, function() actions.send_key("j") end, "mdd: scroll down")
-  map_keys(keymaps.scroll_up, function() actions.send_key("k") end, "mdd: scroll up")
-  map_keys(keymaps.half_page_down, function() actions.send_key("d") end, "mdd: half page down")
-  map_keys(keymaps.half_page_up, function() actions.send_key("u") end, "mdd: half page up")
-  map_keys(keymaps.page_down, function() actions.send_key(" ") end, "mdd: page down")
-  map_keys(keymaps.page_up, function() actions.send_key("\2") end, "mdd: page up")
-  map_keys(keymaps.top, function() actions.send_key("gg") end, "mdd: scroll to top")
-  map_keys(keymaps.bottom, function() actions.send_key("G") end, "mdd: scroll to bottom")
-  map_keys(keymaps.scroll_left, function() actions.send_key("h") end, "mdd: scroll left")
-  map_keys(keymaps.scroll_right, function() actions.send_key("l") end, "mdd: scroll right")
-  map_keys(keymaps.redraw, function() actions.redraw() end, "mdd: redraw preview")
-  map_keys(keymaps.toggle_sync, function() actions.toggle_sync() end, "mdd: toggle scroll sync")
-  map_keys(keymaps.close, function() actions.close_tab() end, "mdd: close preview tab")
+  map_keys(keymaps.scroll_down, function()
+    actions.send_key 'j'
+  end, 'mdd: scroll down')
+  map_keys(keymaps.scroll_up, function()
+    actions.send_key 'k'
+  end, 'mdd: scroll up')
+  map_keys(keymaps.half_page_down, function()
+    actions.send_key 'd'
+  end, 'mdd: half page down')
+  map_keys(keymaps.half_page_up, function()
+    actions.send_key 'u'
+  end, 'mdd: half page up')
+  map_keys(keymaps.page_down, function()
+    actions.send_key ' '
+  end, 'mdd: page down')
+  map_keys(keymaps.page_up, function()
+    actions.send_key '\2'
+  end, 'mdd: page up')
+  map_keys(keymaps.top, function()
+    actions.send_key 'gg'
+  end, 'mdd: scroll to top')
+  map_keys(keymaps.bottom, function()
+    actions.send_key 'G'
+  end, 'mdd: scroll to bottom')
+  map_keys(keymaps.scroll_left, function()
+    actions.send_key 'h'
+  end, 'mdd: scroll left')
+  map_keys(keymaps.scroll_right, function()
+    actions.send_key 'l'
+  end, 'mdd: scroll right')
+  map_keys(keymaps.redraw, function()
+    actions.redraw()
+  end, 'mdd: redraw preview')
+  map_keys(keymaps.toggle_sync, function()
+    actions.toggle_sync()
+  end, 'mdd: toggle scroll sync')
+  map_keys(keymaps.close, function()
+    actions.close_tab()
+  end, 'mdd: close preview tab')
 
   -- Mouse wheel support when hovering/focused on preview buffer
-  vim.keymap.set("n", "<ScrollWheelDown>", function() actions.send_key("jjj") end, { buffer = buf, silent = true })
-  vim.keymap.set("n", "<ScrollWheelUp>", function() actions.send_key("kkk") end, { buffer = buf, silent = true })
+  vim.keymap.set('n', '<ScrollWheelDown>', function()
+    actions.send_key 'jjj'
+  end, { buffer = buf, silent = true })
+  vim.keymap.set('n', '<ScrollWheelUp>', function()
+    actions.send_key 'kkk'
+  end, { buffer = buf, silent = true })
 end
 
 ---Bind tab-scoped close keymap (default `q`) on the source buffer.
@@ -150,16 +200,27 @@ function M.bind_source_close_keymap(buf, is_preview_tab_fn, close_tab_fn)
   if not spec or spec == false then
     return function() end
   end
-  local keys = type(spec) == "table" and spec or { spec }
+  local keys = type(spec) == 'table' and spec or { spec }
   local bound = {}
   for _, lhs in ipairs(keys) do
-    vim.keymap.set("n", lhs, function()
-      if is_preview_tab_fn() then
-        vim.schedule(close_tab_fn)
-        return ""
-      end
-      return lhs
-    end, { buffer = buf, expr = true, silent = true, nowait = true, desc = "mdd: close preview tab" })
+    vim.keymap.set(
+      'n',
+      lhs,
+      function()
+        if is_preview_tab_fn() then
+          vim.schedule(close_tab_fn)
+          return ''
+        end
+        return lhs
+      end,
+      {
+        buffer = buf,
+        expr = true,
+        silent = true,
+        nowait = true,
+        desc = 'mdd: close preview tab',
+      }
+    )
     bound[#bound + 1] = lhs
   end
 
@@ -168,7 +229,7 @@ function M.bind_source_close_keymap(buf, is_preview_tab_fn, close_tab_fn)
       return
     end
     for _, lhs in ipairs(bound) do
-      pcall(vim.keymap.del, "n", lhs, { buffer = buf })
+      pcall(vim.keymap.del, 'n', lhs, { buffer = buf })
     end
   end
 end

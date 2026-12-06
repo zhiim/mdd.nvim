@@ -43,7 +43,9 @@ def main():
         md_path = f.name
         f.write("# mdd.nvim Integration Test\n\n")
         for i in range(1, 220):
-            f.write(f"Paragraph {i}: testing **bold**, *italic*, and `code`.\n\n")
+            f.write(
+                f"Paragraph {i}: testing **bold**, *italic*, and `code`.\n\n"
+            )
 
     proc = subprocess.Popen(
         [
@@ -72,59 +74,93 @@ def main():
 
     try:
         # 1. Ready event
-        ready, _ = read_event(proc, lambda e: e.get("type") == "ready", timeout=3.0)
+        ready, _ = read_event(
+            proc, lambda e: e.get("type") == "ready", timeout=3.0
+        )
         assert ready is not None, "Did not receive ready event"
         assert ready["cols"] == 80 and ready["rows"] == 24
         print("[PASS] ready event:", ready)
 
         # 2. Initial transmit with PNG dimensions and q=2
-        tx, _ = read_event(proc, lambda e: e.get("type") == "transmit", timeout=5.0)
+        tx, _ = read_event(
+            proc, lambda e: e.get("type") == "transmit", timeout=5.0
+        )
         assert tx is not None, "Did not receive transmit event"
         assert tx["id"] > 0, f"Invalid image id: {tx['id']}"
         assert tx["img_w"] == 800, f"Expected img_w=800, got {tx['img_w']}"
-        assert tx["img_h"] > 480, f"Expected tall document img_h>480, got {tx['img_h']}"
+        assert tx["img_h"] > 480, (
+            f"Expected tall document img_h>480, got {tx['img_h']}"
+        )
         assert "q=2" in tx["chunks"][0], "First transmit chunk must enforce q=2"
         first_id = tx["id"]
-        print(f"[PASS] initial transmit: id={first_id}, {tx['img_w']}x{tx['img_h']}, chunks={len(tx['chunks'])}")
+        print(
+            f"[PASS] initial transmit: id={first_id}, {tx['img_w']}x{tx['img_h']}, chunks={len(tx['chunks'])}"
+        )
 
         # 3. Initial placement
-        pl, _ = read_event(proc, lambda e: e.get("type") == "place", timeout=3.0)
+        pl, _ = read_event(
+            proc, lambda e: e.get("type") == "place", timeout=3.0
+        )
         assert pl is not None, "Did not receive initial place event"
         assert pl["id"] == first_id
         assert pl["y"] == 0
         assert "q=2" in pl["params"]
-        print(f"[PASS] initial place: y={pl['y']}, h={pl['h']}, offset=({pl['row_offset']},{pl['col_offset']})")
+        print(
+            f"[PASS] initial place: y={pl['y']}, h={pl['h']}, offset=({pl['row_offset']},{pl['col_offset']})"
+        )
 
         # 4. Scroll to bottom (1.0) on multi-tile doc, then scroll back UP to 0.5
         # Drain remaining initial tile transmissions
         read_event(proc, lambda e: False, timeout=0.6)
         send_cmd(proc, {"cmd": "scroll_ratio", "ratio": 1.0})
-        st_bot, _ = read_event(proc, lambda e: e.get("type") == "status" and e.get("percent") == 100, timeout=3.0)
+        st_bot, _ = read_event(
+            proc,
+            lambda e: e.get("type") == "status" and e.get("percent") == 100,
+            timeout=3.0,
+        )
         assert st_bot is not None, "Did not reach 100% on scroll_ratio=1.0"
         # Drain G smooth-scroll animation frames
         read_event(proc, lambda e: False, timeout=0.5)
         send_cmd(proc, {"cmd": "scroll_ratio", "ratio": 0.5})
         st_mid, _ = read_event(
             proc,
-            lambda e: e.get("type") == "status" and 35 <= e.get("percent", 100) <= 65,
+            lambda e: (
+                e.get("type") == "status" and 35 <= e.get("percent", 100) <= 65
+            ),
             timeout=3.0,
         )
-        assert st_mid is not None, "Did not scroll back up to ~50% from bottom on multi-tile document"
-        print(f"[PASS] multi-tile scroll 1.0 -> 0.5: percent={st_mid['percent']}%")
+        assert st_mid is not None, (
+            "Did not scroll back up to ~50% from bottom on multi-tile document"
+        )
+        print(
+            f"[PASS] multi-tile scroll 1.0 -> 0.5: percent={st_mid['percent']}%"
+        )
 
         # 5. Manual key navigation ('gg' back to top)
         send_cmd(proc, {"cmd": "key", "data": "gg"})
-        pl_top, _ = read_event(proc, lambda e: e.get("type") == "place" and e.get("y") == 0, timeout=3.0)
+        pl_top, _ = read_event(
+            proc,
+            lambda e: e.get("type") == "place" and e.get("y") == 0,
+            timeout=3.0,
+        )
         assert pl_top is not None, "Did not return to top on 'gg'"
         print("[PASS] key('gg'): returned to y=0")
 
         # 6. File-save live reload (mdd native watcher)
         with open(md_path, "a") as f:
             f.write("\n## Appended Section\n\nReload check!\n")
-        tx_reload, _ = read_event(proc, lambda e: e.get("type") == "transmit" and e.get("id") != first_id, timeout=5.0)
-        assert tx_reload is not None, "Did not receive live reload transmit on file save"
+        tx_reload, _ = read_event(
+            proc,
+            lambda e: e.get("type") == "transmit" and e.get("id") != first_id,
+            timeout=5.0,
+        )
+        assert tx_reload is not None, (
+            "Did not receive live reload transmit on file save"
+        )
         reload_id = tx_reload["id"]
-        print(f"[PASS] file-save live reload: new id={reload_id}, {tx_reload['img_w']}x{tx_reload['img_h']}")
+        print(
+            f"[PASS] file-save live reload: new id={reload_id}, {tx_reload['img_w']}x{tx_reload['img_h']}"
+        )
 
         # 7. Resize
         send_cmd(proc, {"cmd": "resize", "cols": 100, "rows": 30})
@@ -133,8 +169,12 @@ def main():
             lambda e: e.get("type") == "transmit" and e.get("img_w") == 1000,
             timeout=5.0,
         )
-        assert tx_resize is not None, "Did not receive resized transmit (img_w=1000)"
-        print(f"[PASS] resize(100x30): new id={tx_resize['id']}, {tx_resize['img_w']}x{tx_resize['img_h']}")
+        assert tx_resize is not None, (
+            "Did not receive resized transmit (img_w=1000)"
+        )
+        print(
+            f"[PASS] resize(100x30): new id={tx_resize['id']}, {tx_resize['img_w']}x{tx_resize['img_h']}"
+        )
 
         # 8. Clean quit
         send_cmd(proc, {"cmd": "quit"})

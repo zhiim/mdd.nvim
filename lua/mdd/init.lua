@@ -1,9 +1,9 @@
-local bridge = require("mdd.bridge")
-local config = require("mdd.config")
-local sync = require("mdd.sync")
-local terminal = require("mdd.terminal")
-local theme = require("mdd.theme")
-local ui = require("mdd.ui")
+local bridge = require 'mdd.bridge'
+local config = require 'mdd.config'
+local sync = require 'mdd.sync'
+local terminal = require 'mdd.terminal'
+local theme = require 'mdd.theme'
+local ui = require 'mdd.ui'
 
 local M = {}
 
@@ -14,7 +14,7 @@ local sessions = {}
 local augroup = nil
 
 local function notify(msg, level)
-  vim.notify("[mdd.nvim] " .. msg, level or vim.log.levels.INFO)
+  vim.notify('[mdd.nvim] ' .. msg, level or vim.log.levels.INFO)
 end
 
 ---Toggle render-markdown.nvim rendering when entering/leaving the preview tab.
@@ -28,15 +28,19 @@ local function set_render_markdown_toggled(session, want_toggled)
   if session.rm_toggled == want_toggled then
     return
   end
-  local ok, rm = pcall(require, "render-markdown")
-  if not ok or type(rm) ~= "table" then
+  local ok, rm = pcall(require, 'render-markdown')
+  if not ok or type(rm) ~= 'table' then
     return
   end
 
   local toggled = false
-  if type(rm.buf_toggle) == "function" and session.src_buf and vim.api.nvim_buf_is_valid(session.src_buf) then
+  if
+    type(rm.buf_toggle) == 'function'
+    and session.src_buf
+    and vim.api.nvim_buf_is_valid(session.src_buf)
+  then
     toggled = pcall(vim.api.nvim_buf_call, session.src_buf, rm.buf_toggle)
-  elseif type(rm.toggle) == "function" then
+  elseif type(rm.toggle) == 'function' then
     toggled = pcall(rm.toggle)
   end
 
@@ -71,7 +75,11 @@ end
 
 ---@param session table
 local function place_cached(session)
-  if not session or not session.placements or next(session.placements) == nil then
+  if
+    not session
+    or not session.placements
+    or next(session.placements) == nil
+  then
     return
   end
   if vim.api.nvim_get_current_tabpage() ~= session.tab then
@@ -82,7 +90,11 @@ local function place_cached(session)
     return
   end
   for _, p in pairs(session.placements) do
-    terminal.place_image(geom.row + (p.row_offset or 0), geom.col + (p.col_offset or 0), p.params)
+    terminal.place_image(
+      geom.row + (p.row_offset or 0),
+      geom.col + (p.col_offset or 0),
+      p.params
+    )
   end
   session.visible = true
   session.last_geom = geom
@@ -105,8 +117,13 @@ local function handle_layout_change(session)
   local cw, ch = terminal.get_cell_size()
   local cell_changed = (cw > 0 and session.cell_w and cw ~= session.cell_w)
     or (ch > 0 and session.cell_h and ch ~= session.cell_h)
-  local size_changed = (not prev) or (prev.width ~= geom.width) or (prev.height ~= geom.height) or cell_changed
-  local pos_changed = (not prev) or (prev.row ~= geom.row) or (prev.col ~= geom.col)
+  local size_changed = not prev
+    or (prev.width ~= geom.width)
+    or (prev.height ~= geom.height)
+    or cell_changed
+  local pos_changed = not prev
+    or (prev.row ~= geom.row)
+    or (prev.col ~= geom.col)
 
   if not size_changed and pos_changed then
     -- Only window position shifted (e.g., user added a split in the tab): re-place immediately.
@@ -132,7 +149,11 @@ local function handle_layout_change(session)
           timer:close()
           session.resize_timer = nil
         end
-        if not sessions[session.tab] or not session.bridge or not session.bridge.alive then
+        if
+          not sessions[session.tab]
+          or not session.bridge
+          or not session.bridge.alive
+        then
           return
         end
         local latest = ui.get_window_geometry(session.preview_win)
@@ -196,7 +217,11 @@ local function cleanup_session(tab, close_win)
   end
 
   -- Only close the preview window itself; never close the source window or other splits.
-  if close_win and session.preview_win and vim.api.nvim_win_is_valid(session.preview_win) then
+  if
+    close_win
+    and session.preview_win
+    and vim.api.nvim_win_is_valid(session.preview_win)
+  then
     pcall(vim.api.nvim_win_close, session.preview_win, true)
   end
 end
@@ -205,9 +230,9 @@ local function ensure_autocmds()
   if augroup then
     return
   end
-  augroup = vim.api.nvim_create_augroup("MddNvim", { clear = true })
+  augroup = vim.api.nvim_create_augroup('MddNvim', { clear = true })
 
-  vim.api.nvim_create_autocmd("TabLeave", {
+  vim.api.nvim_create_autocmd('TabLeave', {
     group = augroup,
     callback = function()
       local tab = vim.api.nvim_get_current_tabpage()
@@ -219,7 +244,7 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd("TabEnter", {
+  vim.api.nvim_create_autocmd('TabEnter', {
     group = augroup,
     callback = function()
       local tab = vim.api.nvim_get_current_tabpage()
@@ -236,7 +261,13 @@ local function ensure_autocmds()
         if not geom then
           return
         end
-        if session.last_geom and (session.last_geom.width ~= geom.width or session.last_geom.height ~= geom.height) then
+        if
+          session.last_geom
+          and (
+            session.last_geom.width ~= geom.width
+            or session.last_geom.height ~= geom.height
+          )
+        then
           handle_layout_change(session)
         else
           place_cached(session)
@@ -245,7 +276,7 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
+  vim.api.nvim_create_autocmd({ 'WinResized', 'VimResized' }, {
     group = augroup,
     callback = function()
       local tab = vim.api.nvim_get_current_tabpage()
@@ -256,7 +287,7 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd({ "FocusGained", "VimResume" }, {
+  vim.api.nvim_create_autocmd({ 'FocusGained', 'VimResume' }, {
     group = augroup,
     callback = function()
       local tab = vim.api.nvim_get_current_tabpage()
@@ -269,7 +300,7 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd("WinClosed", {
+  vim.api.nvim_create_autocmd('WinClosed', {
     group = augroup,
     callback = function(args)
       local closed_win = tonumber(args.match)
@@ -285,7 +316,7 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd({ "WinScrolled", "CursorMoved" }, {
+  vim.api.nvim_create_autocmd({ 'WinScrolled', 'CursorMoved' }, {
     group = augroup,
     callback = function()
       local tab = vim.api.nvim_get_current_tabpage()
@@ -296,7 +327,7 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd("VimLeavePre", {
+  vim.api.nvim_create_autocmd('VimLeavePre', {
     group = augroup,
     callback = function()
       for tab, _ in pairs(vim.deepcopy(sessions)) do
@@ -306,15 +337,18 @@ local function ensure_autocmds()
     end,
   })
 
-  vim.api.nvim_create_autocmd("ColorScheme", {
+  vim.api.nvim_create_autocmd('ColorScheme', {
     group = augroup,
     callback = function()
-      if config.get().theme ~= "nvim" then
+      if config.get().theme ~= 'nvim' then
         return
       end
       vim.schedule(function()
         for tab, session in pairs(sessions) do
-          if vim.api.nvim_tabpage_is_valid(tab) and vim.api.nvim_win_is_valid(session.preview_win) then
+          if
+            vim.api.nvim_tabpage_is_valid(tab)
+            and vim.api.nvim_win_is_valid(session.preview_win)
+          then
             M._restart_bridge(session)
           end
         end
@@ -337,21 +371,27 @@ function M.preview(filepath)
   local target_file = filepath
   local src_buf = vim.api.nvim_get_current_buf()
 
-  if target_file and target_file ~= "" then
-    target_file = vim.fn.fnamemodify(target_file, ":p")
+  if target_file and target_file ~= '' then
+    target_file = vim.fn.fnamemodify(target_file, ':p')
     src_buf = vim.fn.bufadd(target_file)
     vim.fn.bufload(src_buf)
   else
     target_file = vim.api.nvim_buf_get_name(src_buf)
-    if target_file == "" then
-      notify("Current buffer has no file on disk. Save it first or pass a file path to :MddPreview.", vim.log.levels.WARN)
+    if target_file == '' then
+      notify(
+        'Current buffer has no file on disk. Save it first or pass a file path to :MddPreview.',
+        vim.log.levels.WARN
+      )
       return
     end
-    target_file = vim.fn.fnamemodify(target_file, ":p")
+    target_file = vim.fn.fnamemodify(target_file, ':p')
   end
 
   if vim.fn.filereadable(target_file) == 0 then
-    notify("File is not readable on disk: " .. target_file, vim.log.levels.ERROR)
+    notify(
+      'File is not readable on disk: ' .. target_file,
+      vim.log.levels.ERROR
+    )
     return
   end
 
@@ -413,20 +453,16 @@ function M.preview(filepath)
     end,
   })
 
-  session.unbind_src_close = ui.bind_source_close_keymap(
-    src_buf,
-    function()
-      return sessions[vim.api.nvim_get_current_tabpage()] ~= nil
-    end,
-    function()
-      M.close_tab(vim.api.nvim_get_current_tabpage())
-    end
-  )
+  session.unbind_src_close = ui.bind_source_close_keymap(src_buf, function()
+    return sessions[vim.api.nvim_get_current_tabpage()] ~= nil
+  end, function()
+    M.close_tab(vim.api.nvim_get_current_tabpage())
+  end)
 
   local ok, err = M._start_bridge(session)
   if not ok then
     cleanup_session(layout.tab, true)
-    notify(err or "Failed to start mdd preview", vim.log.levels.ERROR)
+    notify(err or 'Failed to start mdd preview', vim.log.levels.ERROR)
     return
   end
 end
@@ -436,7 +472,7 @@ end
 function M._start_bridge(session)
   local geom = ui.get_window_geometry(session.preview_win)
   if not geom then
-    return false, "Preview window is no longer valid"
+    return false, 'Preview window is no longer valid'
   end
   session.last_geom = geom
 
@@ -445,13 +481,13 @@ function M._start_bridge(session)
   session.cell_h = cell_h
 
   local config_dir = nil
-  if config.get().theme == "nvim" then
+  if config.get().theme == 'nvim' then
     config_dir = theme.write_temp_config_dir()
   end
 
   local tab = session.tab
   local client_ref = nil
-  local client, err = bridge.start({
+  local client, err = bridge.start {
     file = session.file,
     cols = geom.width,
     rows = geom.height,
@@ -484,12 +520,18 @@ function M._start_bridge(session)
         if not sessions[tab] or session.bridge ~= client_ref then
           return
         end
-        local key = tostring(ev.id or 0) .. ":" .. tostring(ev.placement_id or 1)
+        local key = tostring(ev.id or 0)
+          .. ':'
+          .. tostring(ev.placement_id or 1)
         session.placements[key] = ev
         if vim.api.nvim_get_current_tabpage() == tab then
           local cur_geom = ui.get_window_geometry(session.preview_win)
           if cur_geom then
-            terminal.place_image(cur_geom.row + (ev.row_offset or 0), cur_geom.col + (ev.col_offset or 0), ev.params)
+            terminal.place_image(
+              cur_geom.row + (ev.row_offset or 0),
+              cur_geom.col + (ev.col_offset or 0),
+              ev.params
+            )
             session.visible = true
             session.last_geom = cur_geom
           end
@@ -500,10 +542,10 @@ function M._start_bridge(session)
           return
         end
         if ev.id and ev.id > 0 then
-          if ev.params and ev.params:find("d=I", 1, true) then
+          if ev.params and ev.params:find('d=I', 1, true) then
             session.image_ids[ev.id] = nil
           end
-          local prefix = tostring(ev.id) .. ":"
+          local prefix = tostring(ev.id) .. ':'
           for k, _ in pairs(session.placements) do
             if k:sub(1, #prefix) == prefix then
               session.placements[k] = nil
@@ -529,13 +571,16 @@ function M._start_bridge(session)
       on_exit = function(code)
         if sessions[tab] and session.bridge == client_ref then
           if code ~= 0 then
-            notify("mdd exited with code " .. tostring(code), vim.log.levels.WARN)
+            notify(
+              'mdd exited with code ' .. tostring(code),
+              vim.log.levels.WARN
+            )
           end
           cleanup_session(tab, false)
         end
       end,
     },
-  })
+  }
 
   if not client then
     return false, err
@@ -557,7 +602,7 @@ function M._restart_bridge(session)
   session.last_sync_ratio = nil
   local ok, err = M._start_bridge(session)
   if not ok then
-    notify(err or "Failed to reload mdd theme", vim.log.levels.WARN)
+    notify(err or 'Failed to reload mdd theme', vim.log.levels.WARN)
     return
   end
   if session.sync_scroll then
@@ -588,7 +633,7 @@ function M.close_tab(tab)
   if #tabs > 1 and vim.api.nvim_tabpage_is_valid(target_tab) then
     local tabnr = vim.api.nvim_tabpage_get_number(target_tab)
     cleanup_session(target_tab, false)
-    pcall(vim.cmd, tostring(tabnr) .. "tabclose")
+    pcall(vim.cmd, tostring(tabnr) .. 'tabclose')
   else
     -- Cannot close the last remaining tab in Neovim; close the preview window instead.
     cleanup_session(target_tab, true)
@@ -612,12 +657,12 @@ function M.toggle_sync(tab)
   local target_tab = tab or vim.api.nvim_get_current_tabpage()
   local session = sessions[target_tab]
   if not session then
-    notify("No active mdd preview in current tab", vim.log.levels.WARN)
+    notify('No active mdd preview in current tab', vim.log.levels.WARN)
     return
   end
   session.sync_scroll = not session.sync_scroll
   ui.update_winbar(session)
-  notify("Scroll sync " .. (session.sync_scroll and "enabled" or "disabled"))
+  notify('Scroll sync ' .. (session.sync_scroll and 'enabled' or 'disabled'))
 end
 
 ---Force redraw / re-placement of the current tab's preview image.
